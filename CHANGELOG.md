@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`WatchBiosignalProvider`: a companion watch as the heart-rate source of a
+  `SynheartSession`.** `startSession` and `stopSession` now start and stop the
+  watch too, and its samples feed the session. A watch that can't start or
+  drops out does not end the session; the reason goes to `onWatchError`.
+  Samples the watch repeats are passed on once.
+- `SynheartSession.getWatchStatus()`; `null` when the provider is not a watch.
+
+### Fixed
+
+- `WatchSessionRelay.startSession` ignores events of other sessions. A late
+  summary of the previous session used to end the new one's flow.
+
 ## [0.4.0] - 2026-10-02
 
 Minor bump, not a patch: a new `SessionMode` value breaks an exhaustive

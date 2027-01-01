@@ -42,7 +42,7 @@ import org.json.JSONObject
  * behaviour is otherwise unchanged, including the message paths, which the
  * companion watch app already listens on.
  */
-class WatchSessionRelay(private val context: Context) {
+class WatchSessionRelay(private val context: Context) : WatchTransport {
 
     private val messageClient: MessageClient by lazy { Wearable.getMessageClient(context) }
     private val nodeClient by lazy { Wearable.getNodeClient(context) }
@@ -58,7 +58,7 @@ class WatchSessionRelay(private val context: Context) {
      * error the caller can act on, so it reports [WatchStatus.reachable] false
      * while keeping `supported` honest about whether the transport exists.
      */
-    suspend fun status(): WatchStatus {
+    override suspend fun status(): WatchStatus {
         if (!isPlayServicesAvailable()) return WatchStatus.UNAVAILABLE
         val hasNode = runCatching { nodeClient.connectedNodes.await().isNotEmpty() }
             .onFailure { Log.w(TAG, "connectedNodes failed: ${it.message}") }
@@ -87,7 +87,7 @@ class WatchSessionRelay(private val context: Context) {
      * Emits whenever a sample arrives, session or not. Nothing here interprets
      * the values.
      */
-    fun hrSamples(): Flow<WatchHrSample> = callbackFlow {
+    override fun hrSamples(): Flow<WatchHrSample> = callbackFlow {
         if (!isPlayServicesAvailable()) {
             close()
             return@callbackFlow
@@ -124,7 +124,7 @@ class WatchSessionRelay(private val context: Context) {
      * connected: a watch going out of range is an ordinary runtime condition
      * that a caller renders, not an exception.
      */
-    fun startSession(config: SessionConfig): Flow<SessionEvent> = callbackFlow {
+    override fun startSession(config: SessionConfig): Flow<SessionEvent> = callbackFlow {
         if (!isPlayServicesAvailable()) {
             trySend(
                 SessionErrorEvent(
@@ -144,6 +144,8 @@ class WatchSessionRelay(private val context: Context) {
             }.onFailure {
                 Log.w(TAG, "could not decode watch event: ${it.message}")
             }.getOrNull() ?: return@OnMessageReceivedListener
+            // A late event of an earlier session must not end this one.
+            if (decoded.sessionId != config.sessionId) return@OnMessageReceivedListener
 
             // Any event means the companion is alive; stop the timeout.
             acknowledged?.cancel()
@@ -210,7 +212,7 @@ class WatchSessionRelay(private val context: Context) {
      * duration timer, so a dropped stop command ends the session late rather
      * than leaving it running forever.
      */
-    suspend fun stopSession(sessionId: String) {
+    override suspend fun stopSession(sessionId: String) {
         broadcast(
             JSONObject().apply {
                 put("command", "stop_session")
