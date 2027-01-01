@@ -31,7 +31,7 @@ Standalone Kotlin SDK for Synheart Session — real-time session capture with on
 
 ```groovy
 dependencies {
-    implementation 'ai.synheart:synheart-session:0.4.0'
+    implementation 'ai.synheart:synheart-session:0.5.0'
 }
 ```
 
@@ -279,6 +279,23 @@ The Session SDK is designed to work with a Wear OS companion app that unlocks re
 - [synheart-edge-watch-android](https://github.com/synheart-ai/synheart-edge-watch-android) — Wear OS companion app (Health Services exercise mode, MessageClient/DataClient relay)
 
 When a session starts on the phone, the companion app starts an exercise session on the watch, enabling continuous HR, HRV, and accelerometer streaming back to the phone SDK.
+
+Use the watch as the session's heart-rate source with `WatchBiosignalProvider`:
+
+```kotlin
+val session = SynheartSession(
+    provider = WatchBiosignalProvider(WatchSessionRelay(context)) { error ->
+        // The session goes on without heart rate
+        Log.w("Session", "Watch: ${error.message}")
+    },
+)
+
+session.getWatchStatus()        // is a watch connected?
+session.startSession(config)    // also starts the watch
+session.stopSession(sessionId)  // also stops it
+```
+
+The phone owns this session. To have the watch own it and compute the metrics, use `WatchSessionRelay` directly. Both need `play-services-wearable` and `kotlinx-coroutines-play-services` in your app; without them the watch reports as unsupported.
 
 ## Related
 

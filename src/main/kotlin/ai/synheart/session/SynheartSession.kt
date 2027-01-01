@@ -100,6 +100,7 @@ class SynheartSession(
             resetState()
             return flow.asSharedFlow()
         }
+        (provider as? SessionBoundProvider)?.onSessionStarted(config)
 
         val intervalMs = config.profile.emitIntervalSec.toLong() * 1000
         emitRunnable = object : Runnable {
@@ -160,11 +161,18 @@ class SynheartSession(
         )
     }
 
+    /**
+     * Whether a companion watch is connected, or `null` when [provider] is not
+     * a [WatchBiosignalProvider].
+     */
+    suspend fun getWatchStatus(): WatchStatus? = (provider as? WatchBiosignalProvider)?.status()
+
     /** Release resources held by this instance. */
     fun dispose() {
         if (disposed) return
         disposed = true
         cancelTimers()
+        config?.let { (provider as? SessionBoundProvider)?.onSessionStopped(it.sessionId) }
         try { provider.stopStreaming() } catch (_: Exception) {}
         events = null
         config = null
@@ -218,6 +226,7 @@ class SynheartSession(
 
     private fun doStop(sessionId: String) {
         cancelTimers()
+        (provider as? SessionBoundProvider)?.onSessionStopped(sessionId)
         try { provider.stopStreaming() } catch (_: Exception) {}
 
         val cfg = config ?: return
